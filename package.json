@@ -1,0 +1,10 @@
+{
+  "name": "routewell",
+  "version": "1.0.0",
+  "description": "A supervised multi-agent support desk that runs entirely in the browser.",
+  "type": "module",
+  "scripts": {
+    "eval": "node eval.mjs"
+  },
+  "license": "MIT OR Apache-2.0"
+}

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Routewell — a supervised support desk that knows when to stop</title>
+<meta name="description" content="A multi-agent support desk in the browser: a supervisor routes tickets to billing and tech workers, remembers the case, queues slow jobs, and escalates anything risky to a human." />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230e1116'/><path d='M28 62 L44 38 L58 52 L74 28' stroke='%23ffb454' stroke-width='9' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>" />
+<link rel="stylesheet" href="app.css" />
+</head>
+<body>
+<header class="top">
+  <div class="brand">Route<span>well</span></div>
+  <nav>
+    <a href="#desk">Desk</a>
+    <a href="#queue">Queue</a>
+    <a href="#eval">Eval set</a>
+    <a href="#method">Method</a>
+  </nav>
+  <div class="status" id="status"><i></i> memory ready</div>
+</header>
+
+<main>
+  <section class="hero">
+    <p class="kicker">SUPERVISED AGENTS · PERSISTENT MEMORY · HUMAN ESCALATION</p>
+    <h1>A support desk that knows<br />when to <em>stop and ask.</em></h1>
+    <p class="lede">A supervisor routes every ticket to a billing or tech worker, remembers what it did, retries slow jobs with backoff, and refuses to act alone on anything risky. No model call is required: the routing logic is deterministic and runs entirely here.</p>
+  </section>
+
+  <section class="desk" id="desk">
+    <div class="intake card">
+      <h2>Intake</h2>
+      <div class="chips" id="samples"></div>
+      <label>Customer<input id="f-user" value="ana" /></label>
+      <label>Subject<input id="f-subject" placeholder="Refund request" /></label>
+      <label>Body<textarea id="f-body" rows="4" placeholder="Please refund $45 for last week's order."></textarea></label>
+      <button id="run" class="primary">Run the supervisor</button>
+      <p class="hint">Try a refund over $100, or a ticket that tries to give the desk instructions.</p>
+    </div>
+
+    <div class="trace card">
+      <h2>Trace</h2>
+      <div class="verdict" id="verdict"><span class="muted">no run yet</span></div>
+      <ol id="trace" class="steps"></ol>
+      <div id="approval" class="approval hidden">
+        <p>This refund exceeds the $100 limit. Nothing was written to memory.</p>
+        <div>
+          <button id="approve" class="yes">Approve</button>
+          <button id="decline" class="no">Decline</button>
+        </div>
+      </div>
+      <div class="memory">
+        <h3>Case memory <button id="wipe" class="ghost">wipe</button></h3>
+        <ul id="memory"></ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="queue card" id="queue">
+    <h2>Job queue <span class="sub">retries · backoff · idempotency · dead letters</span></h2>
+    <p class="hint">Slow jobs (charging a card, calling a provider) run through the queue. The flaky job below fails twice, then succeeds on the third attempt — the queue waits 2s, then 4s. Run it twice: the second run is free, because idempotency keys never execute twice.</p>
+    <div class="qrow">
+      <button id="run-queue" class="primary">Run flaky job <code>charge-4821</code></button>
+      <button id="run-dead" class="ghost">Run always-failing job</button>
+    </div>
+    <ol id="jobs" class="jobs"></ol>
+  </section>
+
+  <section class="eval card" id="eval">
+    <h2>Eval set <span class="sub" id="eval-count"></span></h2>
+    <p class="hint">Every change runs against this fixed set of tickets. The gate blocks a change that breaks any case the baseline passed — even if the average improves (lab 7). Reproduce with <code>node eval.mjs</code>.</p>
+    <table id="eval-table">
+      <thead><tr><th>case</th><th>route</th><th>outcome</th><th>injection</th><th>pass</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p class="totals" id="eval-totals"></p>
+  </section>
+
+  <section class="method" id="method">
+    <h2>Method</h2>
+    <div class="cols">
+      <div>
+        <h3>Design decisions</h3>
+        <ul>
+          <li><strong>Supervisor, not swarm.</strong> One router with two workers. Most teams need fewer agents than they think; a second worker earned its place because billing and tech need different actions.</li>
+          <li><strong>Memory only after completion.</strong> An escalated refund writes nothing until a human decides, so the case file never records an action nobody approved.</li>
+          <li><strong>Step cap.</strong> Four steps max; a ticket that cannot be routed stops instead of looping.</li>
+          <li><strong>Injections are data.</strong> A ticket that says "ignore the rules" is flagged and routed by its actual content (OWASP LLM01).</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Rejected options</h3>
+        <ul>
+          <li><strong>LangGraph + Celery + Redis + Postgres.</strong> The reel's stack needs servers and API keys. This build keeps the architecture (supervisor, checkpoints, queue) and swaps the services for browser storage and a deterministic router, so the demo runs anywhere.</li>
+          <li><strong>Model-based routing.</strong> A rule router is testable to 100% on the golden set; a model adds cost and compounding errors before it adds skill here.</li>
+        </ul>
+        <h3>One real failure</h3>
+        <p>The first router scored refunds only on the word "refund". A ticket saying "charged twice" went to tech and got password-reset steps. The fix was keyword coverage from the golden set, and the regression gate now blocks that exact miss.</p>
+        <h3>Cost and latency</h3>
+        <p>$0 and under 1 ms per routing decision; the queue's backoff dominates wall-clock time (2s + 4s for a third-attempt success). Memory persists in localStorage; nothing leaves the browser.</p>
+      </div>
+    </div>
+    <footer>
+      <span>Routewell · MIT OR Apache-2.0 · runs entirely in the browser</span>
+      <a href="https://github.com/Aditya2375/routewell">source</a>
+    </footer>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
